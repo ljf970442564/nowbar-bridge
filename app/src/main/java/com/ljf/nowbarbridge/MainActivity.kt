@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.Switch
 import android.widget.TextView
 
 class MainActivity : Activity() {
@@ -47,6 +48,37 @@ class MainActivity : Activity() {
             }
         }
 
+        val prefs = getSharedPreferences(BridgeListener.PREFS, MODE_PRIVATE)
+
+        val swRecord = Switch(this).apply {
+            text = "记录通知样本（用来设计规则）"
+            isChecked = prefs.getBoolean(BridgeListener.KEY_RECORD, true)
+            setOnCheckedChangeListener { _, v ->
+                prefs.edit().putBoolean(BridgeListener.KEY_RECORD, v).apply()
+            }
+        }
+
+        val swForward = Switch(this).apply {
+            text = "转发到实时窗（默认关，避免抢占）"
+            isChecked = prefs.getBoolean(BridgeListener.KEY_FORWARD, false)
+            setOnCheckedChangeListener { _, v ->
+                prefs.edit().putBoolean(BridgeListener.KEY_FORWARD, v).apply()
+            }
+        }
+
+        val tvCount = TextView(this).apply {
+            text = "已记录：${countLines()} 条"
+            setPadding(48, 24, 48, 24)
+        }
+
+        val btnClear = Button(this).apply {
+            text = "清空记录"
+            setOnClickListener {
+                BridgeListener.logFileOf(this@MainActivity).delete()
+                tvCount.text = "已记录：0 条"
+            }
+        }
+
         val btnPerm = Button(this).apply {
             text = "打开通知使用权设置"
             setOnClickListener {
@@ -56,11 +88,25 @@ class MainActivity : Activity() {
 
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            addView(swRecord)
+            addView(swForward)
+            addView(tvCount)
+            addView(btnClear)
             addView(status)
             addView(btnPost)
             addView(btnCancel)
             addView(btnPerm)
         })
+    }
+
+    private fun countLines(): Int {
+        val f = BridgeListener.logFileOf(this)
+        if (!f.exists()) return 0
+        return try {
+            f.readLines().size
+        } catch (_: Exception) {
+            0
+        }
     }
 
     private fun isListenerEnabled(): Boolean {
@@ -70,7 +116,7 @@ class MainActivity : Activity() {
 
     private fun buildStatusText(): String {
         val sb = StringBuilder()
-        sb.appendLine("NowBarBridge 0.3.0")
+        sb.appendLine("NowBarBridge 0.4.0")
         sb.appendLine("SDK_INT = ${Build.VERSION.SDK_INT}")
         sb.appendLine("设备 = ${Build.MODEL}")
         sb.appendLine()
