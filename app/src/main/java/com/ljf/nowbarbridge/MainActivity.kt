@@ -12,6 +12,8 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 
+import androidx.core.app.NotificationCompat
+
 class MainActivity : Activity() {
 
     private val channelId = "nowbar_bridge_live"
@@ -78,26 +80,21 @@ class MainActivity : Activity() {
         }
         nm.createNotificationChannel(channel)
 
+        val builder = NotificationCompat.Builder(this, channelId)
+            .setSmallIcon(android.R.drawable.stat_notify_sync)
+            .setContentTitle("NowBarBridge 测试")
+            .setOngoing(true)
+
         if (Build.VERSION.SDK_INT >= 36) {
-            val n: Notification = Notification.Builder(this, channelId)
-                .setSmallIcon(android.R.drawable.stat_notify_sync)
-                .setContentTitle("NowBarBridge 测试")
-                .setContentText("这条通知应该出现在实时窗")
-                .setOngoing(true)
+            builder.setContentText("这条通知应该出现在实时窗")
                 .setShortCriticalText("测试中")
                 .setRequestPromotedOngoing(true)
-                .build()
-            nm.notify(notifyId, n)
             status.text = "已发送（API 36 实时窗路径）"
         } else {
-            val n: Notification = Notification.Builder(this, channelId)
-                .setSmallIcon(android.R.drawable.stat_notify_sync)
-                .setContentTitle("NowBarBridge 测试")
-                .setContentText("设备低于 Android 16，只能发普通常驻通知")
-                .setOngoing(true)
-                .build()
-            nm.notify(notifyId, n)
+            builder.setContentText("设备低于 Android 16，只能发普通常驻通知")
             status.text = "已发送（普通常驻通知，SDK ${Build.VERSION.SDK_INT}）"
         }
+
+        nm.notify(notifyId, builder.build())
     }
 }
