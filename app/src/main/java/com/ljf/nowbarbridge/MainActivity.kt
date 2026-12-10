@@ -5,9 +5,11 @@ import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -45,22 +47,37 @@ class MainActivity : Activity() {
             }
         }
 
+        val btnPerm = Button(this).apply {
+            text = "打开通知使用权设置"
+            setOnClickListener {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            }
+        }
+
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(status)
             addView(btnPost)
             addView(btnCancel)
+            addView(btnPerm)
         })
+    }
+
+    private fun isListenerEnabled(): Boolean {
+        val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
+        return flat?.contains(packageName) == true
     }
 
     private fun buildStatusText(): String {
         val sb = StringBuilder()
-        sb.appendLine("NowBarBridge 0.2.0")
+        sb.appendLine("NowBarBridge 0.3.0")
         sb.appendLine("SDK_INT = ${Build.VERSION.SDK_INT}")
         sb.appendLine("设备 = ${Build.MODEL}")
         sb.appendLine()
-        sb.appendLine("点按钮往实时窗发一条通知。")
-        sb.appendLine("如果顶栏出现胶囊、锁屏能看到进度，说明链路通了。")
+        sb.appendLine("通知使用权：" + if (isListenerEnabled()) "已授权 ✅" else "未授权 ❌")
+        sb.appendLine()
+        sb.appendLine("授权后，其他 App 的通知会自动转发到实时窗。")
+        sb.appendLine("上面两个按钮是手动测试用的。")
         return sb.toString()
     }
 
