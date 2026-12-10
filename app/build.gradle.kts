@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "com.ljf.nowbarbridge"
     compileSdk = 36
+    compileSdkExtension = 1
 
     defaultConfig {
         applicationId = "com.ljf.nowbarbridge"

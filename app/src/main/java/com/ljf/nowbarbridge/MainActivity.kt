@@ -84,13 +84,10 @@ class MainActivity : Activity() {
             .setOngoing(true)
 
         if (Build.VERSION.SDK_INT >= 36) {
-            val extras = Bundle().apply {
-                putBoolean(Notification.EXTRA_REQUEST_PROMOTED_ONGOING, true)
-            }
             val n: Notification = builderTop
                 .setContentText("这条通知应该出现在实时窗")
                 .setShortCriticalText("测试中")
-                .addExtras(extras)
+                .setRequestPromotedOngoing(true)
                 .build()
             nm.notify(notifyId, n)
             status.text = "已发送（API 36 实时窗路径）"
