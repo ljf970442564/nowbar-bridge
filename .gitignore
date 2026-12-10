@@ -9,3 +9,6 @@ captures/
 .cxx
 *.apk
 *.aab
+.ghcache/
+artifact/
+build-log/
