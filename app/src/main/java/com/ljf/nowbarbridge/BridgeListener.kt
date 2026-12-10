@@ -21,18 +21,6 @@ import java.io.File
  */
 class BridgeListener : NotificationListenerService() {
 
-    companion object {
-        const val CHANNEL_ID = "nowbar_bridge_forward"
-        const val NOTIFY_ID = 2001
-        const val SELF_PKG = "com.ljf.nowbarbridge"
-        private val SKIP_PKGS = setOf(
-            SELF_PKG,
-            "android",
-            "com.android.systemui",
-            "com.android.settings"
-        )
-    }
-
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val sbnObj = sbn ?: return
         val pkg = sbnObj.packageName ?: return
