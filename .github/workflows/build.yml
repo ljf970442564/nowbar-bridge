@@ -42,7 +42,7 @@ jobs:
           ls "$ANDROID_HOME/platforms" 2>/dev/null || true
 
       - name: Generate Gradle wrapper
-        run: gradle wrapper --gradle-version 8.11.1 --distribution-type bin
+        run: gradle wrapper --gradle-version 8.13 --distribution-type bin
 
       - name: Build debug APK
         run: ./gradlew assembleDebug --no-daemon --stacktrace
