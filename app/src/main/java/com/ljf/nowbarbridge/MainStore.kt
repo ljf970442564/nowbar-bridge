@@ -49,6 +49,14 @@ object MainStore {
 
         val prefs = app.getSharedPreferences(BridgeListener.PREFS, Context.MODE_PRIVATE)
         val forwardOn = prefs.getBoolean(BridgeListener.KEY_FORWARD, false)
+        // 转发关着的时候，顺手把可能残留的那条撤掉：ongoing 通知不会自己消失，
+        // 关掉开关、或者清过数据再打开界面，都应该让它走。
+        if (!forwardOn) {
+            runCatching {
+                app.getSystemService(android.app.NotificationManager::class.java)
+                    ?.cancel(BridgeListener.NOTIFY_ID)
+            }
+        }
         val recordOn = prefs.getBoolean(BridgeListener.KEY_RECORD, true)
         val lastResult = prefs.getString(BridgeListener.KEY_LAST_RESULT, "") ?: ""
 
