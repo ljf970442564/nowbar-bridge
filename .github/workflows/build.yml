@@ -44,7 +44,17 @@ jobs:
       - name: Generate Gradle wrapper
         run: gradle wrapper --gradle-version 8.13 --distribution-type bin
 
+      - name: Decode fixed signing keystore
+        run: |
+          echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > "$GITHUB_WORKSPACE/nbb-release.p12"
+          ls -l "$GITHUB_WORKSPACE/nbb-release.p12"
+
       - name: Build debug APK
+        env:
+          NBB_KS_FILE: ${{ github.workspace }}/nbb-release.p12
+          NBB_KS_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          NBB_KS_ALIAS: ${{ secrets.KEY_ALIAS }}
+          NBB_KS_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK
