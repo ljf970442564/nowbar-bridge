@@ -44,6 +44,7 @@ jobs:
           # 在空目录里生成 wrapper：项目目录里跑会先配置 build 脚本，把 AGP 拉起来，
           # 而宿主自带的 gradle 版本未必够新，会在这一步炸掉。
           mkdir -p /tmp/wrap && cd /tmp/wrap
+          echo "rootProject.name = 'wrap'" > settings.gradle
           gradle wrapper --gradle-version 8.13 --distribution-type bin
           cd "$GITHUB_WORKSPACE"
           cp -r /tmp/wrap/gradle /tmp/wrap/gradlew /tmp/wrap/gradlew.bat .
