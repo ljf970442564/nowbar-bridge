@@ -53,7 +53,7 @@ object MainStore {
         val rows = PackageIndex.entries(app).map { e ->
             val manual = prefs.contains(BridgeListener.OVERRIDE_PREFIX + e.pkg)
             val override = if (manual) prefs.getBoolean(BridgeListener.OVERRIDE_PREFIX + e.pkg, true) else null
-            val allowed = RuleEngine.decide(app, e.pkg, e.lastTitle, "", override).forward
+            val allowed = RuleEngine.decide(app, e.pkg, e.title, "", override).forward
             AppRow(
                 pkg = e.pkg,
                 label = labelOf(pm, e.pkg),
