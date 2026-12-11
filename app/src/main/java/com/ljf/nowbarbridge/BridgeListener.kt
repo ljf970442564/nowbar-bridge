@@ -186,12 +186,14 @@ class BridgeListener : NotificationListenerService() {
 
     private fun logFile(): File = logFileOf(applicationContext)
 
-    /** 应用图标缓存的条目：小图标给状态栏/胶囊用，大图标给展开态用 */
-    private data class AppIcon(val small: Icon, val large: Bitmap)
+    /**
+     * 应用图标缓存。
+     * 只缓存一份 Bitmap：实时窗胶囊自己会把 smallIcon 渲染成左侧的大图标，
+     * 再额外 setLargeIcon 就会变成左右各一个同样的图标。
+     */
+    private val iconCache = HashMap<String, Icon?>()
 
-    private val iconCache = HashMap<String, AppIcon?>()
-
-    private fun iconOf(pkg: String): AppIcon? {
+    private fun iconOf(pkg: String): Icon? {
         synchronized(iconCache) {
             if (iconCache.containsKey(pkg)) return iconCache[pkg]
         }
@@ -204,7 +206,7 @@ class BridgeListener : NotificationListenerService() {
             val canvas = Canvas(bmp)
             d.setBounds(0, 0, canvas.width, canvas.height)
             d.draw(canvas)
-            AppIcon(Icon.createWithBitmap(bmp), bmp)
+            Icon.createWithBitmap(bmp)
         }.getOrNull()
         synchronized(iconCache) { iconCache[pkg] = result }
         return result
@@ -244,14 +246,10 @@ class BridgeListener : NotificationListenerService() {
             // 兜底过期：三星上主动撤销不一定生效，别让胶囊永久占着实时窗
             .setTimeoutAfter(TIMEOUT_MS)
 
-        // 用原 App 的图标，实时窗里一眼能认出是谁发来的
+        // 只设 smallIcon：胶囊会把它渲染成左侧的应用图标。
+        // 之前同时设了 largeIcon，结果左右各出现一个同样的图标。
         val appIcon = iconOf(pkg)
-        if (appIcon != null) {
-            builder.setSmallIcon(appIcon.small)
-            builder.setLargeIcon(appIcon.large)
-        } else {
-            builder.setSmallIcon(android.R.drawable.stat_notify_sync)
-        }
+        builder.setSmallIcon(appIcon ?: Icon.createWithResource(this, android.R.drawable.stat_notify_sync))
 
         // 直接复用原通知的点击意图：点胶囊就跳到那个 App 的具体页面
         if (contentIntent != null) {
