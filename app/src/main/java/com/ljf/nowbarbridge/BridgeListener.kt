@@ -60,6 +60,20 @@ class BridgeListener : NotificationListenerService() {
         if (decision.forward) forward(pkg, title, text, n.contentIntent)
     }
 
+    /**
+     * 原通知被撤掉（用户滑走、App 自己取消）时，把对应的胶囊一起收掉。
+     * 三星对 promoted ongoing 通知的主动 cancel 不可靠，这条联动是最自然的收尾路径：
+     * 外卖送达、原通知消失 → 胶囊也跟着消失。
+     */
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        val obj = sbn ?: return
+        val pkg = obj.packageName ?: return
+        if (pkg == SELF_PKG) return
+        if (pkg != lastForwardedPkg) return
+        lastForwardedPkg = null
+        cancelForwarded(this)
+    }
+
     /** 记录限流：同一 key 在窗口内只放行一次 */
     private fun shouldRecord(pkg: String, title: String): Boolean {
         val key = "$pkg|$title"
@@ -133,8 +147,13 @@ class BridgeListener : NotificationListenerService() {
         const val KEY_LAST_TS = "last_ts"
         const val LOG_NAME = "notifications.jsonl"
         const val RECORD_WINDOW_MS = 60_000L
+        const val TIMEOUT_MS = 30 * 60 * 1000L
 
         private val recentRecords = HashMap<String, Long>()
+
+        /** 当前正在转发谁的通知；原通知被撤时用来判断要不要收掉胶囊 */
+        @Volatile
+        var lastForwardedPkg: String? = null
 
         fun logFileOf(ctx: Context): File = File(ctx.filesDir, LOG_NAME)
 
@@ -222,6 +241,8 @@ class BridgeListener : NotificationListenerService() {
             .setOngoing(true)
             .setShortCriticalText(short)
             .setRequestPromotedOngoing(true)
+            // 兜底过期：三星上主动撤销不一定生效，别让胶囊永久占着实时窗
+            .setTimeoutAfter(TIMEOUT_MS)
 
         // 用原 App 的图标，实时窗里一眼能认出是谁发来的
         val appIcon = iconOf(pkg)
@@ -238,5 +259,6 @@ class BridgeListener : NotificationListenerService() {
         }
 
         nm.notify(NOTIFY_ID, builder.build())
+        lastForwardedPkg = pkg
     }
 }
