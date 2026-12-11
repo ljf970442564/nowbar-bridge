@@ -12,3 +12,6 @@ captures/
 .ghcache/
 artifact/
 build-log/
+
+_*.xml
+_*.json
