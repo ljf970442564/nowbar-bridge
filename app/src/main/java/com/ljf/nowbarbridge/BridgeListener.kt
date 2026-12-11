@@ -3,7 +3,11 @@ package com.ljf.nowbarbridge
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -53,7 +57,7 @@ class BridgeListener : NotificationListenerService() {
 
         val decision = RuleEngine.decide(this, pkg, title, text, override)
         rememberDecision(prefs, pkg, title, decision)
-        if (decision.forward) forward(pkg, title, text)
+        if (decision.forward) forward(pkg, title, text, n.contentIntent)
     }
 
     /** 记录限流：同一 key 在窗口内只放行一次 */
@@ -137,8 +141,32 @@ class BridgeListener : NotificationListenerService() {
 
     private fun logFile(): File = logFileOf(applicationContext)
 
+    /** 应用图标缓存的条目：小图标给状态栏/胶囊用，大图标给展开态用 */
+    private data class AppIcon(val small: Icon, val large: Bitmap)
+
+    private val iconCache = HashMap<String, AppIcon?>()
+
+    private fun iconOf(pkg: String): AppIcon? {
+        synchronized(iconCache) {
+            if (iconCache.containsKey(pkg)) return iconCache[pkg]
+        }
+        val result = runCatching {
+            val ai = packageManager.getApplicationInfo(pkg, 0)
+            val d = packageManager.getApplicationIcon(ai)
+            val w = d.intrinsicWidth.takeIf { it > 0 } ?: 96
+            val h = d.intrinsicHeight.takeIf { it > 0 } ?: 96
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            d.setBounds(0, 0, canvas.width, canvas.height)
+            d.draw(canvas)
+            AppIcon(Icon.createWithBitmap(bmp), bmp)
+        }.getOrNull()
+        synchronized(iconCache) { iconCache[pkg] = result }
+        return result
+    }
+
     @Suppress("NewApi")
-    private fun forward(pkg: String, title: String, text: String) {
+    private fun forward(pkg: String, title: String, text: String, contentIntent: PendingIntent?) {
         val nm = getSystemService(NotificationManager::class.java) ?: return
 
         val ch = NotificationChannel(
@@ -162,15 +190,27 @@ class BridgeListener : NotificationListenerService() {
         val contentTitle = if (title.isEmpty()) pkg else "$title · $pkg"
         val contentText = if (text.isEmpty()) title else text
 
-        val out: Notification = Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_notify_sync)
+        val builder = Notification.Builder(this, CHANNEL_ID)
             .setContentTitle(contentTitle)
             .setContentText(contentText)
             .setOngoing(true)
             .setShortCriticalText(short)
             .setRequestPromotedOngoing(true)
-            .build()
 
-        nm.notify(NOTIFY_ID, out)
+        // 用原 App 的图标，实时窗里一眼能认出是谁发来的
+        val appIcon = iconOf(pkg)
+        if (appIcon != null) {
+            builder.setSmallIcon(appIcon.small)
+            builder.setLargeIcon(appIcon.large)
+        } else {
+            builder.setSmallIcon(android.R.drawable.stat_notify_sync)
+        }
+
+        // 直接复用原通知的点击意图：点胶囊就跳到那个 App 的具体页面
+        if (contentIntent != null) {
+            builder.setContentIntent(contentIntent)
+        }
+
+        nm.notify(NOTIFY_ID, builder.build())
     }
 }

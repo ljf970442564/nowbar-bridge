@@ -44,7 +44,7 @@ class MainActivity : ComponentActivity() {
                     onRecordChanged = { MainStore.setRecord(this@MainActivity, it) },
                     onAppChanged = { pkg, on -> MainStore.setApp(this@MainActivity, pkg, on) },
                     onClearLog = { MainStore.clearLog(this@MainActivity) },
-                    onExportRules = { RuleEngine.materializeUserCopy(this@MainActivity) },
+                    onExportRules = { MainStore.exportRules(this@MainActivity) },
                     onNotificationAccess = {
                         startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                     }

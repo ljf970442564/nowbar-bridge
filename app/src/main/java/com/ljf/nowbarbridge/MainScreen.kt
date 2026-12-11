@@ -134,9 +134,20 @@ fun MainScreen(
                 Spacer(Modifier.height(6.dp))
             }
 
+            if (state.message.isNotEmpty()) {
+                Text(
+                    text = state.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(6.dp))
+            }
+
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onExportRules, modifier = Modifier.weight(1f)) {
-                    Text("编辑规则", style = MaterialTheme.typography.labelLarge)
+                    Text("导出规则到下载", style = MaterialTheme.typography.labelLarge)
                 }
                 OutlinedButton(onClick = onClearLog, modifier = Modifier.weight(1f)) {
                     Text("清空记录", style = MaterialTheme.typography.labelLarge)

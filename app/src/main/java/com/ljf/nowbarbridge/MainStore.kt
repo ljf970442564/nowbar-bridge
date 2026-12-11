@@ -1,7 +1,11 @@
 package com.ljf.nowbarbridge
 
+import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.provider.Settings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,7 +34,8 @@ data class UiState(
     val ruleSource: String = "",
     val ruleVersion: Int = 0,
     val lastResult: String = "",
-    val apps: List<AppRow> = emptyList()
+    val apps: List<AppRow> = emptyList(),
+    val message: String = ""
 )
 
 object MainStore {
@@ -74,7 +79,8 @@ object MainStore {
             ruleSource = RuleEngine.sourceLabel(),
             ruleVersion = RuleEngine.ruleVersion(),
             lastResult = lastResult,
-            apps = rows
+            apps = rows,
+            message = _state.value.message
         )
     }
 
@@ -110,6 +116,48 @@ object MainStore {
     fun clearLog(ctx: Context) {
         runCatching { BridgeListener.logFileOf(ctx).delete() }
         refresh(ctx)
+    }
+
+    /**
+     * 把规则文件导出到「下载」，用户能用文件管理器打开改，改完再导入。
+     * Android 10+ 走 MediaStore，不需要存储权限；更低版本只能报路径。
+     */
+    fun exportRules(ctx: Context) {
+        val app = ctx.applicationContext
+        val f = RuleEngine.materializeUserCopy(app)
+        if (f == null) {
+            setMessage("生成规则文件失败")
+            return
+        }
+        val text = runCatching { f.readText() }.getOrNull()
+        if (text == null) {
+            setMessage("读取规则文件失败")
+            return
+        }
+        if (Build.VERSION.SDK_INT < 29) {
+            setMessage("规则文件：${f.absolutePath}")
+            return
+        }
+        val msg = runCatching {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, "nowbar-rules.json")
+                put(MediaStore.Downloads.MIME_TYPE, "application/json")
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+            }
+            val uri = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: return@runCatching "导出失败：系统没给出文件位置"
+            ctx.contentResolver.openOutputStream(uri)?.use { os -> os.write(text.toByteArray()) }
+            "已导出到 下载/nowbar-rules.json"
+        }.getOrDefault("导出失败")
+        setMessage(msg)
+    }
+
+    fun clearMessage(ctx: Context) {
+        setMessage("")
+    }
+
+    private fun setMessage(msg: String) {
+        _state.value = _state.value.copy(message = msg)
     }
 
     private fun prefs(ctx: Context) =
