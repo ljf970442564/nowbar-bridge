@@ -9,6 +9,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 
@@ -64,7 +65,7 @@ class BridgeListener : NotificationListenerService() {
 
         val decision = RuleEngine.decide(this, pkg, title, text, override)
         rememberDecision(prefs, pkg, title, decision)
-        if (decision.forward) forward(pkg, title, text, n.contentIntent)
+        if (decision.forward) forward(sbnObj, pkg, title, text)
     }
 
     /**
@@ -161,6 +162,9 @@ class BridgeListener : NotificationListenerService() {
         const val RECORD_WINDOW_MS = 60_000L
         const val TIMEOUT_MS = 30 * 60 * 1000L
 
+        /** API 36.1 的胶囊短文本字段；用字符串 key 取，避免依赖编译期常量 */
+        const val KEY_SHORT_CRITICAL_TEXT = "android.shortCriticalText"
+
         private val recentRecords = HashMap<String, Long>()
 
         /** 当前正在转发谁的通知；原通知被撤时用来判断要不要收掉胶囊 */
@@ -225,7 +229,9 @@ class BridgeListener : NotificationListenerService() {
     }
 
     @Suppress("NewApi")
-    private fun forward(pkg: String, title: String, text: String, contentIntent: PendingIntent?) {
+    private fun forward(sbn: StatusBarNotification, pkg: String, title: String, text: String) {
+        val n = sbn.notification ?: return
+        val e = n.extras ?: return
         val nm = getSystemService(NotificationManager::class.java) ?: return
 
         val ch = NotificationChannel(
@@ -238,14 +244,6 @@ class BridgeListener : NotificationListenerService() {
         }
         nm.createNotificationChannel(ch)
 
-        // 胶囊上的短文本：优先用正文，太长就截断
-        val short = when {
-            text.isNotEmpty() && text.length <= 10 -> text
-            text.length > 10 -> text.take(10)
-            title.isNotEmpty() -> title.take(10)
-            else -> "通知"
-        }
-
         // 胶囊上的空间很小：标题只留原文，「是哪个应用」已经由图标说明了，
         // 再拼一个「· com.tencent.mm」只会把正文挤掉
         val contentTitle = if (title.isEmpty()) pkg else title
@@ -255,10 +253,27 @@ class BridgeListener : NotificationListenerService() {
             .setContentTitle(contentTitle)
             .setContentText(contentText)
             .setOngoing(true)
-            .setShortCriticalText(short)
+            .setShortCriticalText(shortTextOf(e, title, text))
             .setRequestPromotedOngoing(true)
             // 兜底过期：三星上主动撤销不一定生效，别让胶囊永久占着实时窗
             .setTimeoutAfter(TIMEOUT_MS)
+
+        // 尽量沿用源通知的语义字段：副标题、时间、颜色、分类、进度、第一个按钮。
+        // 原生 App 的实时窗之所以"看着对"，就是因为它把这些字段都填了，而不是只填标题正文。
+        e.getCharSequence(Notification.EXTRA_SUB_TEXT)?.takeIf { it.isNotEmpty() }?.let { builder.setSubText(it) }
+        if (n.`when` > 0L) builder.setWhen(n.`when`)
+        if (n.color != 0) builder.setColor(n.color)
+        n.category?.let { builder.setCategory(it) }
+
+        val max = e.getInt(Notification.EXTRA_PROGRESS_MAX, 0)
+        val cur = e.getInt(Notification.EXTRA_PROGRESS, 0)
+        if (max > 0) builder.setProgress(max, cur.coerceIn(0, max), false)
+
+        n.actions?.firstOrNull()?.let { a ->
+            runCatching {
+                builder.addAction(Notification.Action.Builder(a.icon, a.title, a.actionIntent).build())
+            }
+        }
 
         // 只设 smallIcon：胶囊会把它渲染成左侧的应用图标。
         // 之前同时设了 largeIcon，结果左右各出现一个同样的图标。
@@ -266,11 +281,28 @@ class BridgeListener : NotificationListenerService() {
         builder.setSmallIcon(appIcon ?: Icon.createWithResource(this, android.R.drawable.stat_notify_sync))
 
         // 直接复用原通知的点击意图：点胶囊就跳到那个 App 的具体页面
-        if (contentIntent != null) {
-            builder.setContentIntent(contentIntent)
+        if (n.contentIntent != null) {
+            builder.setContentIntent(n.contentIntent)
         }
 
         nm.notify(NOTIFY_ID, builder.build())
         lastForwardedPkg = pkg
+    }
+
+    /**
+     * 胶囊上那行短文本：源通知自己带了胶囊短文本就照抄，否则退回截断。
+     * key 用字符串而不是常量 —— 这个字段是 API 36.1 才有的，取不到也不该影响编译。
+     */
+    private fun shortTextOf(e: Bundle, title: String, text: String): CharSequence {
+        runCatching {
+            val raw = e.getCharSequence(KEY_SHORT_CRITICAL_TEXT)
+            if (!raw.isNullOrEmpty()) return raw
+        }
+        return when {
+            text.isNotEmpty() && text.length <= 10 -> text
+            text.length > 10 -> text.take(10)
+            title.isNotEmpty() -> title.take(10)
+            else -> "通知"
+        }
     }
 }
