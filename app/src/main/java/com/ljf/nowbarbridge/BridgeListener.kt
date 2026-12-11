@@ -48,6 +48,13 @@ class BridgeListener : NotificationListenerService() {
         if (!prefs.getBoolean(KEY_FORWARD, false)) return
         if (title.isEmpty() && text.isEmpty()) return
 
+        // 源通知本身已经是实时窗（promoted ongoing）：不接管，让它自己上岛。
+        // 系统直接渲染原生实时窗的效果永远比我们二次转发好，抢过来只会互相顶掉。
+        if (isPromotedOngoing(n)) {
+            rememberDecision(prefs, pkg, title, RuleEngine.Decision(false, "源通知已是实时窗，不接管"))
+            return
+        }
+
         // 每个 App 的手动开关优先于规则：存在这个键就以它为准
         val override = if (prefs.contains(OVERRIDE_PREFIX + pkg)) {
             prefs.getBoolean(OVERRIDE_PREFIX + pkg, true)
@@ -73,6 +80,11 @@ class BridgeListener : NotificationListenerService() {
         lastForwardedPkg = null
         cancelForwarded(this)
     }
+
+    /** 源通知是否已经带 promoted 标记（即源 App 自己就在用实时窗） */
+    @Suppress("NewApi")
+    private fun isPromotedOngoing(n: Notification): Boolean =
+        Build.VERSION.SDK_INT >= 36 && (n.flags and Notification.FLAG_PROMOTED_ONGOING) != 0
 
     /** 记录限流：同一 key 在窗口内只放行一次 */
     private fun shouldRecord(pkg: String, title: String): Boolean {
