@@ -28,16 +28,14 @@ jobs:
           which gradle || true
           gradle --version 2>/dev/null | head -5 || true
 
-      - name: Install Android 36.1 platform
+      - name: Install Android 37.1 platform
         run: |
           SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | tail -1)
           echo "sdkmanager: $SDKMANAGER"
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-          echo "--- available 36 packages ---"
-          "$SDKMANAGER" --list 2>/dev/null | grep -i "platforms;android-36" | head -10 || true
           echo "--- install attempts ---"
-          "$SDKMANAGER" --install "platforms;android-36-ext1" 2>&1 | tail -3 || true
-          "$SDKMANAGER" --install "platforms;android-36.1" 2>&1 | tail -3 || true
+          "$SDKMANAGER" --install "platforms;android-37" 2>&1 | tail -3 || true
+          "$SDKMANAGER" --install "platforms;android-37.1" 2>&1 | tail -3 || true
           echo "--- platforms dir ---"
           ls "$ANDROID_HOME/platforms" 2>/dev/null || true
 

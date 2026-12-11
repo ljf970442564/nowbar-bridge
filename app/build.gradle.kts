@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 // CI 会注入固定签名（仓库 secrets），本地没这个环境变量时退回默认 debug 签名
@@ -8,15 +9,19 @@ val ksPath: String? = System.getenv("NBB_KS_FILE")
 
 android {
     namespace = "com.ljf.nowbarbridge"
-    compileSdk = 36
+    compileSdk = 37
     compileSdkMinor = 1
 
     defaultConfig {
         applicationId = "com.ljf.nowbarbridge"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.5.2"
+        versionCode = 8
+        versionName = "0.6.0"
+    }
+
+    buildFeatures {
+        compose = true
     }
 
     signingConfigs {
@@ -53,4 +58,9 @@ android {
 }
 
 dependencies {
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.activity:activity-compose:1.13.0")
 }

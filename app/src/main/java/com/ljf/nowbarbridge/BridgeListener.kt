@@ -91,6 +91,9 @@ class BridgeListener : NotificationListenerService() {
         val n = sbn.notification ?: return
         val e = n.extras ?: return
 
+        // 给界面维护一份「见过哪些 App」的索引，界面按最近活跃排序用它
+        PackageIndex.record(applicationContext, sbn.packageName ?: "", title)
+
         val json = JSONObject()
         json.put("ts", System.currentTimeMillis())
         json.put("pkg", sbn.packageName ?: "")
