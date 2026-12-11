@@ -137,6 +137,32 @@ class BridgeListener : NotificationListenerService() {
         private val recentRecords = HashMap<String, Long>()
 
         fun logFileOf(ctx: Context): File = File(ctx.filesDir, LOG_NAME)
+
+        /**
+         * 撤掉转发出去的那条通知。
+         *
+         * 直接 cancel 在三星上不一定有效：promoted ongoing 通知由 SystemUI 的实时窗容器管理，
+         * 单靠 cancel(id) 有时会留下一具"僵尸"记录，通知栏和实时窗里还在。
+         * 所以先用一条同 id 的普通通知把它顶掉（去掉 promoted / ongoing 属性、1 毫秒后自动过期），
+         * 再补一次 cancel。两步任意一步生效都能清掉。
+         */
+        fun cancelForwarded(ctx: Context) {
+            val app = ctx.applicationContext
+            val nm = app.getSystemService(NotificationManager::class.java) ?: return
+            runCatching {
+                val builder = Notification.Builder(app, CHANNEL_ID)
+                    .setSmallIcon(android.R.drawable.stat_notify_sync)
+                    .setContentTitle("")
+                    .setOngoing(false)
+                    .setAutoCancel(true)
+                    .setTimeoutAfter(1)
+                if (Build.VERSION.SDK_INT >= 36) {
+                    builder.setRequestPromotedOngoing(false)
+                }
+                nm.notify(NOTIFY_ID, builder.build())
+            }
+            nm.cancel(NOTIFY_ID)
+        }
     }
 
     private fun logFile(): File = logFileOf(applicationContext)
