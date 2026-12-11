@@ -1,0 +1,123 @@
+package com.ljf.nowbarbridge
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/**
+ * 转发规则引擎。
+ *
+ * 规则来源有两条，按优先级：
+ *   1. filesDir/rules.json —— 用户可编辑的副本，存在就用它
+ *   2. assets/rules.json  —— 内置默认值，开箱可用
+ *
+ * 判定顺序（先命中先返回）：
+ *   跳过包名 → 转发包名 → 跳过关键词 → 转发关键词 → 默认不转发
+ *
+ * 默认不转发是刻意的：实时窗只有一个位置，宁缺勿滥。
+ */
+object RuleEngine {
+
+    private const val FILE_NAME = "rules.json"
+
+    data class Decision(val forward: Boolean, val reason: String)
+
+    private class Rules(
+        val version: Int,
+        val source: String,
+        val forwardPackages: Set<String>,
+        val skipPackages: Set<String>,
+        val forwardKeywords: List<String>,
+        val skipKeywords: List<String>
+    )
+
+    @Volatile
+    private var rules: Rules? = null
+
+    @Volatile
+    private var loadedMtime: Long = -1L
+
+    /** 规则文件路径：优先用户副本 */
+    fun userFileOf(ctx: Context): File = File(ctx.filesDir, FILE_NAME)
+
+    fun sourceLabel(): String = rules?.source ?: "未加载"
+
+    fun ruleVersion(): Int = rules?.version ?: 0
+
+    /**
+     * 用户副本不存在时，把内置默认规则写出去一份，之后就可以直接编辑这个文件。
+     * 返回写入后的文件对象（失败返回 null）。
+     */
+    fun materializeUserCopy(ctx: Context): File? {
+        val target = userFileOf(ctx)
+        if (target.exists()) return target
+        return try {
+            ctx.assets.open(FILE_NAME).use { input ->
+                target.outputStream().use { output -> input.copyTo(output) }
+            }
+            target
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** 每次判定前调用；只有文件真的变了才重新解析 */
+    fun ensureLoaded(ctx: Context) {
+        val f = userFileOf(ctx)
+        val stamp = if (f.exists()) f.lastModified() else -2L
+        if (rules != null && stamp == loadedMtime) return
+        synchronized(this) {
+            if (rules != null && stamp == loadedMtime) return
+            val parsed = if (f.exists()) runCatching { parse(f.readText(), "用户规则") }.getOrNull() else null
+            rules = parsed ?: runCatching {
+                ctx.assets.open(FILE_NAME).use { parse(it.bufferedReader().readText(), "内置规则") }
+            }.getOrNull()
+            loadedMtime = stamp
+        }
+    }
+
+    private fun parse(text: String, source: String): Rules {
+        val root = JSONObject(text)
+        return Rules(
+            version = root.optInt("version", 1),
+            source = source,
+            forwardPackages = root.stringSet("forwardPackages"),
+            skipPackages = root.stringSet("skipPackages"),
+            forwardKeywords = root.stringList("forwardKeywords"),
+            skipKeywords = root.stringList("skipKeywords")
+        )
+    }
+
+    private fun JSONObject.stringSet(key: String): Set<String> {
+        val arr: JSONArray = optJSONArray(key) ?: return emptySet()
+        return (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }.toSet()
+    }
+
+    private fun JSONObject.stringList(key: String): List<String> {
+        val arr: JSONArray = optJSONArray(key) ?: return emptyList()
+        return (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }
+    }
+
+    /**
+     * @param perAppOverride 每 App 的手动开关；true 强制转发，false 强制不转发，null 交给规则
+     */
+    fun decide(ctx: Context, pkg: String, title: String, text: String, perAppOverride: Boolean?): Decision {
+        ensureLoaded(ctx)
+        if (perAppOverride == true) return Decision(true, "手动开启")
+        if (perAppOverride == false) return Decision(false, "手动关闭")
+
+        val r = rules ?: return Decision(false, "规则未加载")
+        if (pkg in r.skipPackages) return Decision(false, "跳过包名")
+        if (pkg in r.forwardPackages) return Decision(true, "转发包名")
+
+        val haystack = (title + " " + text).lowercase()
+        r.skipKeywords.firstOrNull { haystack.contains(it.lowercase()) }?.let {
+            return Decision(false, "跳过关键词：$it")
+        }
+        r.forwardKeywords.firstOrNull { haystack.contains(it.lowercase()) }?.let {
+            return Decision(true, "转发关键词：$it")
+        }
+        return Decision(false, "未命中规则")
+    }
+}

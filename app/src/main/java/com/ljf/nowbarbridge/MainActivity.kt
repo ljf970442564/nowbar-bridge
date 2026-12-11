@@ -20,6 +20,9 @@ class MainActivity : Activity() {
     private val channelId = "nowbar_bridge_live"
     private val notifyId = 1001
 
+    private lateinit var tvCount: TextView
+    private lateinit var tvLast: TextView
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -66,16 +69,34 @@ class MainActivity : Activity() {
             }
         }
 
-        val tvCount = TextView(this).apply {
-            text = "已记录：${countLines()} 条"
-            setPadding(48, 24, 48, 24)
+        tvCount = TextView(this).apply {
+            text = "已记录：" + logSizeText()
+            setPadding(48, 24, 48, 8)
+        }
+
+        tvLast = TextView(this).apply {
+            text = lastDecisionText()
+            textSize = 13f
+            setPadding(48, 0, 48, 24)
         }
 
         val btnClear = Button(this).apply {
             text = "清空记录"
             setOnClickListener {
                 BridgeListener.logFileOf(this@MainActivity).delete()
-                tvCount.text = "已记录：0 条"
+                tvCount.text = "已记录：0 字节"
+            }
+        }
+
+        val btnRules = Button(this).apply {
+            text = "生成可编辑的规则文件"
+            setOnClickListener {
+                val f = RuleEngine.materializeUserCopy(this@MainActivity)
+                tvLast.text = if (f == null) {
+                    "规则文件生成失败"
+                } else {
+                    "规则文件：${f.absolutePath}\n改完保存即可生效"
+                }
             }
         }
 
@@ -91,7 +112,9 @@ class MainActivity : Activity() {
             addView(swRecord)
             addView(swForward)
             addView(tvCount)
+            addView(tvLast)
             addView(btnClear)
+            addView(btnRules)
             addView(status)
             addView(btnPost)
             addView(btnCancel)
@@ -99,14 +122,25 @@ class MainActivity : Activity() {
         })
     }
 
-    private fun countLines(): Int {
+    private fun logSizeText(): String {
         val f = BridgeListener.logFileOf(this)
-        if (!f.exists()) return 0
-        return try {
-            f.readLines().size
-        } catch (_: Exception) {
-            0
-        }
+        if (!f.exists()) return "0 字节"
+        val kb = f.length() / 1024.0
+        return if (kb < 1024) String.format("%.0f KB", kb) else String.format("%.1f MB", kb / 1024)
+    }
+
+    private fun lastDecisionText(): String {
+        val p = getSharedPreferences(BridgeListener.PREFS, MODE_PRIVATE)
+        val pkg = p.getString(BridgeListener.KEY_LAST_PKG, null) ?: return "最近判定：暂无（还没收到通知）"
+        val title = p.getString(BridgeListener.KEY_LAST_TITLE, "") ?: ""
+        val result = p.getString(BridgeListener.KEY_LAST_RESULT, "") ?: ""
+        return "最近判定：$pkg\n　$title → $result"
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::tvCount.isInitialized) tvCount.text = "已记录：" + logSizeText()
+        if (::tvLast.isInitialized) tvLast.text = lastDecisionText()
     }
 
     private fun isListenerEnabled(): Boolean {
@@ -116,7 +150,9 @@ class MainActivity : Activity() {
 
     private fun buildStatusText(): String {
         val sb = StringBuilder()
-        sb.appendLine("NowBarBridge 0.4.0")
+        sb.appendLine("NowBarBridge 0.5.0")
+        RuleEngine.ensureLoaded(this)
+        sb.appendLine("规则：${RuleEngine.sourceLabel()} v${RuleEngine.ruleVersion()}")
         sb.appendLine("SDK_INT = ${Build.VERSION.SDK_INT}")
         sb.appendLine("设备 = ${Build.MODEL}")
         sb.appendLine()

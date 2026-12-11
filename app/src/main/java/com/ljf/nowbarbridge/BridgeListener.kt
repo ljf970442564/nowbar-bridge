@@ -24,32 +24,68 @@ class BridgeListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val sbnObj = sbn ?: return
         val pkg = sbnObj.packageName ?: return
-        if (pkg == SELF_PKG) return
-
-        val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-
-        // 记录模式：把通知样本写进私有目录，供后续设计规则使用
-        if (prefs.getBoolean(KEY_RECORD, true)) {
-            record(sbnObj)
-        }
-
-        // 转发模式：默认关闭，避免和其他实时窗应用抢同一个位置
-        if (Build.VERSION.SDK_INT < 36) return
-        if (!prefs.getBoolean(KEY_FORWARD, false)) return
-        if (pkg in SKIP_PKGS) return
-
         val n = sbnObj.notification ?: return
         val extras = n.extras ?: return
 
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
 
+        val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+        // 记录模式：同包同标题默认 60 秒只记一条，否则 Karing 这类每秒刷新的包会写爆文件
+        if (prefs.getBoolean(KEY_RECORD, true) && shouldRecord(pkg, title)) {
+            record(sbnObj, title, text)
+        }
+
+        // 转发模式：默认关闭，避免和其他实时窗应用抢同一个位置
+        if (Build.VERSION.SDK_INT < 36) return
+        if (!prefs.getBoolean(KEY_FORWARD, false)) return
         if (title.isEmpty() && text.isEmpty()) return
 
-        forward(pkg, title, text)
+        // 每个 App 的手动开关优先于规则：存在这个键就以它为准
+        val override = if (prefs.contains(OVERRIDE_PREFIX + pkg)) {
+            prefs.getBoolean(OVERRIDE_PREFIX + pkg, true)
+        } else {
+            null
+        }
+
+        val decision = RuleEngine.decide(this, pkg, title, text, override)
+        rememberDecision(prefs, pkg, title, decision)
+        if (decision.forward) forward(pkg, title, text)
     }
 
-    private fun record(sbn: StatusBarNotification) {
+    /** 记录限流：同一 key 在窗口内只放行一次 */
+    private fun shouldRecord(pkg: String, title: String): Boolean {
+        val key = "$pkg|$title"
+        val now = System.currentTimeMillis()
+        synchronized(recentRecords) {
+            val last = recentRecords[key] ?: 0L
+            if (now - last < RECORD_WINDOW_MS) return false
+            recentRecords[key] = now
+            if (recentRecords.size > 512) {
+                val cutoff = now - RECORD_WINDOW_MS
+                recentRecords.entries.removeAll { it.value < cutoff }
+            }
+        }
+        return true
+    }
+
+    /** 把最近一次判定结果存下来，供界面显示，排查规则用 */
+    private fun rememberDecision(
+        prefs: android.content.SharedPreferences,
+        pkg: String,
+        title: String,
+        decision: RuleEngine.Decision
+    ) {
+        prefs.edit()
+            .putString(KEY_LAST_PKG, pkg)
+            .putString(KEY_LAST_TITLE, title.take(60))
+            .putString(KEY_LAST_RESULT, (if (decision.forward) "转发 · " else "不转发 · ") + decision.reason)
+            .putLong(KEY_LAST_TS, System.currentTimeMillis())
+            .apply()
+    }
+
+    private fun record(sbn: StatusBarNotification, title: String, text: String) {
         val n = sbn.notification ?: return
         val e = n.extras ?: return
 
@@ -59,8 +95,8 @@ class BridgeListener : NotificationListenerService() {
         json.put("id", sbn.id)
         json.put("channel", n.channelId ?: "")
         json.put("category", n.category ?: "")
-        json.put("title", e.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: "")
-        json.put("text", e.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: "")
+        json.put("title", title)
+        json.put("text", text)
         json.put("bigText", e.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString() ?: "")
         json.put("subText", e.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString() ?: "")
         json.put("progressMax", e.getInt(Notification.EXTRA_PROGRESS_MAX, 0))
@@ -81,16 +117,17 @@ class BridgeListener : NotificationListenerService() {
         const val PREFS = "bridge"
         const val KEY_RECORD = "record_enabled"
         const val KEY_FORWARD = "forward_enabled"
+        const val OVERRIDE_PREFIX = "app_"
+        const val KEY_LAST_PKG = "last_pkg"
+        const val KEY_LAST_TITLE = "last_title"
+        const val KEY_LAST_RESULT = "last_result"
+        const val KEY_LAST_TS = "last_ts"
         const val LOG_NAME = "notifications.jsonl"
+        const val RECORD_WINDOW_MS = 60_000L
+
+        private val recentRecords = HashMap<String, Long>()
 
         fun logFileOf(ctx: Context): File = File(ctx.filesDir, LOG_NAME)
-
-        private val SKIP_PKGS = setOf(
-            SELF_PKG,
-            "android",
-            "com.android.systemui",
-            "com.android.settings"
-        )
     }
 
     private fun logFile(): File = logFileOf(applicationContext)
