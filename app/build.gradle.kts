@@ -1,5 +1,6 @@
 plugins {
     id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 // CI 会注入固定签名（仓库 secrets），本地没这个环境变量时退回默认 debug 签名
