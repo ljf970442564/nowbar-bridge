@@ -165,6 +165,16 @@ class BridgeListener : NotificationListenerService() {
         /** API 36.1 的胶囊短文本字段；用字符串 key 取，避免依赖编译期常量 */
         const val KEY_SHORT_CRITICAL_TEXT = "android.shortCriticalText"
 
+        /**
+         * 胶囊短文本的抽取规则，按顺序取第一个命中：时间 > 距离 > 状态词。
+         * 时间排第一是因为外卖/打车/下载都在用「还剩多久」表达进度，信息量最高。
+         */
+        private val SHORT_RULES = listOf(
+            Regex("""\d+\s*小时(?:\s*\d+\s*分)?|\d+\s*分钟|\d+\s*秒钟?"""),
+            Regex("""\d+(?:\.\d+)?\s*(?:公里|千米|米)"""),
+            Regex("""配送中|派送中|送达中|取餐中|制作中|备餐中|通话中|播放中|导航中|行驶中|下载中|安装中|排队中|检票中|候车中|等待中|登机中""")
+        )
+
         private val recentRecords = HashMap<String, Long>()
 
         /** 当前正在转发谁的通知；原通知被撤时用来判断要不要收掉胶囊 */
@@ -290,19 +300,38 @@ class BridgeListener : NotificationListenerService() {
     }
 
     /**
-     * 胶囊上那行短文本：源通知自己带了胶囊短文本就照抄，否则退回截断。
+     * 胶囊上那行短文本，按优先级取：
+     *   1. 源通知自己带的胶囊短文本（原生 App 才会填）
+     *   2. 从正文/标题里按模式抽出关键值 —— 「预计 12 分钟送达」→「12 分钟」，
+     *      直接截前十个字只会得到「预计 12 分…」这种半截话
+     *   3. 最后才退回截断
+     *
      * key 用字符串而不是常量 —— 这个字段是 API 36.1 才有的，取不到也不该影响编译。
      */
-    private fun shortTextOf(e: Bundle, title: String, text: String): CharSequence {
+    private fun shortTextOf(e: Bundle, title: String, text: String): String {
         runCatching {
             val raw = e.getCharSequence(KEY_SHORT_CRITICAL_TEXT)
-            if (!raw.isNullOrEmpty()) return raw
+            if (!raw.isNullOrEmpty()) return raw.toString()
         }
+        shortFrom(text)?.let { return it }
+        shortFrom(title)?.let { return it }
         return when {
             text.isNotEmpty() && text.length <= 10 -> text
             text.length > 10 -> text.take(10)
             title.isNotEmpty() -> title.take(10)
             else -> "通知"
         }
+    }
+
+    /** 从一段文字里抽出最有信息量的短片段；抽不到返回 null */
+    private fun shortFrom(source: CharSequence): String? {
+        if (source.isEmpty()) return null
+        val s = source.toString()
+        for (rule in SHORT_RULES) {
+            val m = rule.find(s) ?: continue
+            val hit = m.value.replace(" ", "").trim()
+            if (hit.isNotEmpty() && hit.length <= 12) return hit
+        }
+        return null
     }
 }
