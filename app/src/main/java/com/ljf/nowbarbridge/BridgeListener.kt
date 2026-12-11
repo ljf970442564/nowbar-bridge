@@ -253,7 +253,7 @@ class BridgeListener : NotificationListenerService() {
             .setContentTitle(contentTitle)
             .setContentText(contentText)
             .setOngoing(true)
-            .setShortCriticalText(shortTextOf(e, title, text))
+            .setShortCriticalText(shortTextOf(e, title, text).toString())
             .setRequestPromotedOngoing(true)
             // 兜底过期：三星上主动撤销不一定生效，别让胶囊永久占着实时窗
             .setTimeoutAfter(TIMEOUT_MS)
