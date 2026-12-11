@@ -66,6 +66,10 @@ class MainActivity : Activity() {
             isChecked = prefs.getBoolean(BridgeListener.KEY_FORWARD, false)
             setOnCheckedChangeListener { _, v ->
                 prefs.edit().putBoolean(BridgeListener.KEY_FORWARD, v).apply()
+                // 关掉转发就把已经发出去的那条撤掉，否则它会一直挂在实时窗里
+                if (!v) {
+                    getSystemService(NotificationManager::class.java).cancel(BridgeListener.NOTIFY_ID)
+                }
             }
         }
 
@@ -100,6 +104,14 @@ class MainActivity : Activity() {
             }
         }
 
+        val btnDismiss = Button(this).apply {
+            text = "撤掉实时窗里转发的那条"
+            setOnClickListener {
+                getSystemService(NotificationManager::class.java).cancel(BridgeListener.NOTIFY_ID)
+                tvLast.text = "已撤掉转发的实时窗通知"
+            }
+        }
+
         val btnPerm = Button(this).apply {
             text = "打开通知使用权设置"
             setOnClickListener {
@@ -118,6 +130,7 @@ class MainActivity : Activity() {
             addView(status)
             addView(btnPost)
             addView(btnCancel)
+            addView(btnDismiss)
             addView(btnPerm)
         })
     }

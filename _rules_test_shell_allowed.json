@@ -1,0 +1,22 @@
+{
+  "version": 99,
+  "note": "临时验证用：把 com.android.shell 从跳过列表里去掉，好让 adb 发的测试通知走到关键词判定",
+  "forwardPackages": [],
+  "skipPackages": [
+    "android",
+    "com.android.systemui",
+    "com.android.settings",
+    "com.nebula.karing",
+    "com.ljf.nowbarbridge"
+  ],
+  "forwardKeywords": [
+    "骑手",
+    "已接单",
+    "配送中",
+    "预计送达"
+  ],
+  "skipKeywords": [
+    "充电中",
+    "正在下载"
+  ]
+}

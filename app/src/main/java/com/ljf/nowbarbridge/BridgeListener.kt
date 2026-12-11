@@ -24,6 +24,8 @@ class BridgeListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val sbnObj = sbn ?: return
         val pkg = sbnObj.packageName ?: return
+        // 自己发出去的转发通知会被自己再收到一次，直接忽略，否则会把自己写的判定结果冲掉
+        if (pkg == SELF_PKG) return
         val n = sbnObj.notification ?: return
         val extras = n.extras ?: return
 
