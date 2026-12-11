@@ -1,7 +1,5 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 // CI 会注入固定签名（仓库 secrets），本地没这个环境变量时退回默认 debug 签名
@@ -52,12 +50,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-}
-
-kotlin {
-    compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-    }
 }
 
 dependencies {
