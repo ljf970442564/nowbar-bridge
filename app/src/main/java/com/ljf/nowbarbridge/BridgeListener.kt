@@ -234,7 +234,9 @@ class BridgeListener : NotificationListenerService() {
             else -> "通知"
         }
 
-        val contentTitle = if (title.isEmpty()) pkg else "$title · $pkg"
+        // 胶囊上的空间很小：标题只留原文，「是哪个应用」已经由图标说明了，
+        // 再拼一个「· com.tencent.mm」只会把正文挤掉
+        val contentTitle = if (title.isEmpty()) pkg else title
         val contentText = if (text.isEmpty()) title else text
 
         val builder = Notification.Builder(this, CHANNEL_ID)
