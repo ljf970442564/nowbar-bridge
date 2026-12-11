@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -49,7 +50,14 @@ fun MainScreen(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                // targetSdk 35+ 起系统强制 edge-to-edge，内容会画到状态栏/导航栏底下，
+                // 所以这里要让出系统栏的位置，否则标题会被状态栏压住
+                .systemBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
             Text(
                 text = "NowBarBridge",
                 style = MaterialTheme.typography.headlineSmall,

@@ -15,8 +15,8 @@ android {
         applicationId = "com.ljf.nowbarbridge"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.6.4"
+        versionCode = 13
+        versionName = "0.6.5"
     }
 
     buildFeatures {
