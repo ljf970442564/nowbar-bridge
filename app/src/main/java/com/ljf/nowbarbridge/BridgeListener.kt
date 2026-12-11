@@ -260,7 +260,7 @@ class BridgeListener : NotificationListenerService() {
 
         // 尽量沿用源通知的语义字段：副标题、时间、颜色、分类、进度、第一个按钮。
         // 原生 App 的实时窗之所以"看着对"，就是因为它把这些字段都填了，而不是只填标题正文。
-        e.getCharSequence(Notification.EXTRA_SUB_TEXT)?.takeIf { it.isNotEmpty() }?.let { builder.setSubText(it) }
+        e.getCharSequence(Notification.EXTRA_SUB_TEXT)?.takeIf { it.isNotEmpty() }?.let { builder.setSubText(it.toString()) }
         if (n.`when` > 0L) builder.setWhen(n.`when`)
         if (n.color != 0) builder.setColor(n.color)
         n.category?.let { builder.setCategory(it) }
