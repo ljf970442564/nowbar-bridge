@@ -13,11 +13,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Check preinstalled Android SDK
         run: |
@@ -45,7 +45,7 @@ jobs:
           # 而宿主自带的 gradle 版本未必够新，会在这一步炸掉。
           mkdir -p /tmp/wrap && cd /tmp/wrap
           echo "rootProject.name = 'wrap'" > settings.gradle
-          gradle wrapper --gradle-version 8.13 --distribution-type bin
+          gradle wrapper --gradle-version 9.9.3 --distribution-type bin
           cd "$GITHUB_WORKSPACE"
           cp -r /tmp/wrap/gradle /tmp/wrap/gradlew /tmp/wrap/gradlew.bat .
           ls -l gradlew gradle/wrapper/ || true
