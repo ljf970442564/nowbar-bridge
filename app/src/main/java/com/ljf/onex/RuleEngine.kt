@@ -30,8 +30,25 @@ object RuleEngine {
         val skipPackages: Set<String>,
         val forwardKeywords: List<String>,
         val skipKeywords: List<String>,
-        val valuePatterns: List<Regex>
+        val valuePatterns: List<Regex>,
+        val shortTextPatterns: List<Regex>
     )
+
+    /**
+     * 胶囊短文本的默认抽取规则，按顺序取第一个命中：时间 > 距离 > 状态词。
+     * 规则的 shortTextPatterns 为空时用这一份，所以旧规则文件不写这个字段也不会退化。
+     */
+    private val DEFAULT_SHORT_PATTERNS = listOf(
+        Regex("""\d+\s*小时(?:\s*\d+\s*分)?|\d+\s*分钟|\d+\s*秒钟?"""),
+        Regex("""\d+(?:\.\d+)?\s*(?:公里|千米|米)"""),
+        Regex("""配送中|派送中|送达中|取餐中|制作中|备餐中|通话中|播放中|导航中|行驶中|下载中|安装中|排队中|检票中|候车中|等待中|登机中""")
+    )
+
+    /** 胶囊短文本抽取用的模式（规则里没写就用默认） */
+    fun shortPatterns(): List<Regex> {
+        val fromRules = rules?.shortTextPatterns.orEmpty()
+        return if (fromRules.isNotEmpty()) fromRules else DEFAULT_SHORT_PATTERNS
+    }
 
     @Volatile
     private var rules: Rules? = null
@@ -88,6 +105,9 @@ object RuleEngine {
             forwardKeywords = root.stringList("forwardKeywords"),
             skipKeywords = root.stringList("skipKeywords"),
             valuePatterns = root.stringList("valuePatterns").mapNotNull {
+                runCatching { Regex(it) }.getOrNull()
+            },
+            shortTextPatterns = root.stringList("shortTextPatterns").mapNotNull {
                 runCatching { Regex(it) }.getOrNull()
             }
         )

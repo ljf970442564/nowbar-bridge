@@ -196,16 +196,6 @@ class BridgeListener : NotificationListenerService() {
         /** API 36.1 的胶囊短文本字段；用字符串 key 取，避免依赖编译期常量 */
         const val KEY_SHORT_CRITICAL_TEXT = "android.shortCriticalText"
 
-        /**
-         * 胶囊短文本的抽取规则，按顺序取第一个命中：时间 > 距离 > 状态词。
-         * 时间排第一是因为外卖/打车/下载都在用「还剩多久」表达进度，信息量最高。
-         */
-        private val SHORT_RULES = listOf(
-            Regex("""\d+\s*小时(?:\s*\d+\s*分)?|\d+\s*分钟|\d+\s*秒钟?"""),
-            Regex("""\d+(?:\.\d+)?\s*(?:公里|千米|米)"""),
-            Regex("""配送中|派送中|送达中|取餐中|制作中|备餐中|通话中|播放中|导航中|行驶中|下载中|安装中|排队中|检票中|候车中|等待中|登机中""")
-        )
-
         private val recentRecords = HashMap<String, Long>()
 
         /** 系统认为「正在进行」的通知类别 */
@@ -364,11 +354,11 @@ class BridgeListener : NotificationListenerService() {
         }
     }
 
-    /** 从一段文字里抽出最有信息量的短片段；抽不到返回 null */
+    /** 从一段文字里抽出最有信息量的短片段；抽不到返回 null。规则由 rules.json 提供 */
     private fun shortFrom(source: CharSequence): String? {
         if (source.isEmpty()) return null
         val s = source.toString()
-        for (rule in SHORT_RULES) {
+        for (rule in RuleEngine.shortPatterns()) {
             val m = rule.find(s) ?: continue
             val hit = m.value.replace(" ", "").trim()
             if (hit.isNotEmpty() && hit.length <= 12) return hit
