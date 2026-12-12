@@ -91,4 +91,4 @@ jobs:
             --notes "自动构建 $(date -u +%FT%TZ)" \
             --latest \
             app/build/outputs/apk/debug/app-debug.apk
-          echo "固定下载地址: https://github.com/ljf970442564/nowbar-bridge/releases/latest/download/app-debug.apk"
+          echo "固定下载地址: https://github.com/Nervous0910/onex/releases/latest/download/app-debug.apk"
