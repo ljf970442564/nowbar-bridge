@@ -18,5 +18,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "NowBarBridge"
+rootProject.name = "onex"
 include(":app")

@@ -1,4 +1,4 @@
-package com.ljf.nowbarbridge
+package com.ljf.onex
 
 import android.content.Context
 import org.json.JSONArray

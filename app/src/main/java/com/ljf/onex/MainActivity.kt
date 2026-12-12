@@ -1,4 +1,4 @@
-package com.ljf.nowbarbridge
+package com.ljf.onex
 
 import android.Manifest
 import android.content.Intent

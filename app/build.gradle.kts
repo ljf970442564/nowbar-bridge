@@ -7,16 +7,16 @@ plugins {
 val ksPath: String? = System.getenv("NBB_KS_FILE")
 
 android {
-    namespace = "com.ljf.nowbarbridge"
+    namespace = "com.ljf.onex"
     compileSdk = 37
     compileSdkMinor = 1
 
     defaultConfig {
-        applicationId = "com.ljf.nowbarbridge"
+        applicationId = "com.ljf.onex"
         minSdk = 26
         targetSdk = 36
-        versionCode = 22
-        versionName = "0.6.14"
+        versionCode = 23
+        versionName = "0.7.0"
     }
 
     buildFeatures {

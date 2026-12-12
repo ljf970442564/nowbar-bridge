@@ -87,7 +87,7 @@ jobs:
           echo "publishing $TAG"
           gh release view "$TAG" >/dev/null 2>&1 && gh release delete "$TAG" --yes --cleanup-tag || true
           gh release create "$TAG" \
-            --title "NowBarBridge $VERSION" \
+            --title "onex $VERSION" \
             --notes "自动构建 $(date -u +%FT%TZ)" \
             --latest \
             app/build/outputs/apk/debug/app-debug.apk

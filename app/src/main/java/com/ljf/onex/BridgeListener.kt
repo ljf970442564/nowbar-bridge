@@ -1,4 +1,4 @@
-package com.ljf.nowbarbridge
+package com.ljf.onex
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -180,7 +180,7 @@ class BridgeListener : NotificationListenerService() {
     companion object {
         const val CHANNEL_ID = "nowbar_bridge_forward"
         const val NOTIFY_ID = 2001
-        const val SELF_PKG = "com.ljf.nowbarbridge"
+        const val SELF_PKG = "com.ljf.onex"
         const val PREFS = "bridge"
         const val KEY_RECORD = "record_enabled"
         const val KEY_FORWARD = "forward_enabled"
