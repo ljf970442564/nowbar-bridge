@@ -29,7 +29,8 @@ object RuleEngine {
         val forwardPackages: Set<String>,
         val skipPackages: Set<String>,
         val forwardKeywords: List<String>,
-        val skipKeywords: List<String>
+        val skipKeywords: List<String>,
+        val valuePatterns: List<Regex>
     )
 
     @Volatile
@@ -85,7 +86,10 @@ object RuleEngine {
             forwardPackages = root.stringSet("forwardPackages"),
             skipPackages = root.stringSet("skipPackages"),
             forwardKeywords = root.stringList("forwardKeywords"),
-            skipKeywords = root.stringList("skipKeywords")
+            skipKeywords = root.stringList("skipKeywords"),
+            valuePatterns = root.stringList("valuePatterns").mapNotNull {
+                runCatching { Regex(it) }.getOrNull()
+            }
         )
     }
 
@@ -119,5 +123,16 @@ object RuleEngine {
             return Decision(true, "转发关键词：$it")
         }
         return Decision(false, "未命中规则")
+    }
+
+    /**
+     * 内容是不是「值得一眼看到」的高价值信息：验证码、取件码、车牌、检票口、登机口、座位号。
+     * 这条和「进行中」是并列的两层判据 —— 一次性信息也可能值得上岛。
+     */
+    fun matchesValue(title: CharSequence, text: CharSequence): Boolean {
+        val r = rules ?: return false
+        if (r.valuePatterns.isEmpty()) return false
+        val hay = "$title $text"
+        return r.valuePatterns.any { it.containsMatchIn(hay) }
     }
 }

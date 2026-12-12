@@ -64,8 +64,33 @@ class BridgeListener : NotificationListenerService() {
         }
 
         val decision = RuleEngine.decide(this, pkg, title, text, override)
+        if (!decision.forward) {
+            rememberDecision(prefs, pkg, title, decision)
+            return
+        }
+        // 规则允许还不够。规则是按「哪个 App」放行的，拦不住同一个 App 里的聊天消息；
+        // 实时窗只该显示「正在进行的活动」或「值得一眼看到的高价值信息」。
+        if (!isPromotable(n, title, text)) {
+            rememberDecision(prefs, pkg, title, RuleEngine.Decision(false, "不是进行中、也不是高价值信息"))
+            return
+        }
         rememberDecision(prefs, pkg, title, decision)
-        if (decision.forward) forward(sbnObj, pkg, title, text)
+        forward(sbnObj, pkg, title, text)
+    }
+
+    /**
+     * 实时窗该显示什么，两层判据满足其一即可：
+     *   1. 进行中 —— 常驻通知、带进度、或者系统标了通话/导航/交通/服务/秒表
+     *   2. 高价值单条 —— 验证码、取件码、车牌、检票口这些「值得不打开 App 就看到」的信息
+     *
+     * 微信的一句「嗯」两层都不满足，就不会上岛了；验证码会。
+     */
+    private fun isPromotable(n: Notification, title: String, text: String): Boolean {
+        if (RuleEngine.matchesValue(title, text)) return true
+        if ((n.flags and Notification.FLAG_ONGOING_EVENT) != 0) return true
+        val e = n.extras
+        if (e != null && e.getInt(Notification.EXTRA_PROGRESS_MAX, 0) > 0) return true
+        return n.category in ONGOING_CATEGORIES
     }
 
     /**
@@ -176,6 +201,16 @@ class BridgeListener : NotificationListenerService() {
         )
 
         private val recentRecords = HashMap<String, Long>()
+
+        /** 系统认为「正在进行」的通知类别 */
+        private val ONGOING_CATEGORIES = setOf(
+            Notification.CATEGORY_CALL,
+            Notification.CATEGORY_NAVIGATION,
+            Notification.CATEGORY_TRANSPORT,
+            Notification.CATEGORY_PROGRESS,
+            Notification.CATEGORY_SERVICE,
+            Notification.CATEGORY_STOPWATCH
+        )
 
         /** 当前正在转发谁的通知；原通知被撤时用来判断要不要收掉胶囊 */
         @Volatile
