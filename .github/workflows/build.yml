@@ -74,13 +74,21 @@ jobs:
           if-no-files-found: error
 
       # artifact 只能带 token 下载，而且这条线路只有几 KB/s；
-      # 顺手挂到 latest release 上，手机可以直接用浏览器下（走代理很快）。
-      - name: Publish APK to the latest release
+      # 顺手挂到 release 上，手机可以直接用浏览器下（走代理很快）。
+      # tag 用版本号（v0.6.14）而不是固定的 latest —— Komi 这类更新器才知道
+      # 自己是"从哪个版本升到哪个版本"，而不是显示 latest → latest。
+      - name: Publish APK as a versioned release
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release view latest >/dev/null 2>&1 || \
-            gh release create latest --title "latest build" --notes "每次推送 main 自动更新"
-          gh release upload latest app/build/outputs/apk/debug/app-debug.apk --clobber
-          echo "下载地址: https://github.com/ljf970442564/nowbar-bridge/releases/download/latest/app-debug.apk"
+          VERSION=$(grep -m1 'versionName = ' app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
+          TAG="v$VERSION"
+          echo "publishing $TAG"
+          gh release view "$TAG" >/dev/null 2>&1 && gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" \
+            --title "NowBarBridge $VERSION" \
+            --notes "自动构建 $(date -u +%FT%TZ)" \
+            --latest \
+            app/build/outputs/apk/debug/app-debug.apk
+          echo "固定下载地址: https://github.com/ljf970442564/nowbar-bridge/releases/latest/download/app-debug.apk"
