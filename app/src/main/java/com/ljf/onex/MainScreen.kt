@@ -114,7 +114,7 @@ fun MainScreen(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = if (state.apps.isEmpty()) "" else "${state.apps.count { it.enabled }} / ${state.apps.size}",
+                    text = if (state.apps.isEmpty()) "" else "${state.apps.count { it.allowed }} / ${state.apps.size}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
