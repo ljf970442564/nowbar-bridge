@@ -63,7 +63,7 @@
 产物两处：
 
 ```
-release（推荐）：https://github.com/ljf970442564/nowbar-bridge/releases/latest/download/app-debug.apk
+release（推荐）：https://github.com/Nervous0910/onex/releases/latest/download/app-debug.apk
 artifact（需 token）：Actions → nowbar-bridge-debug
 ```
 
