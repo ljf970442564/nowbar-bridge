@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
                     state = state,
                     onForwardChanged = { MainStore.setForward(this@MainActivity, it) },
                     onRecordChanged = { MainStore.setRecord(this@MainActivity, it) },
-                    onAppChanged = { pkg, on -> MainStore.setApp(this@MainActivity, pkg, on) },
+                    onAppCycle = { pkg -> MainStore.cycleApp(this@MainActivity, pkg) },
                     onClearLog = { MainStore.clearLog(this@MainActivity) },
                     onExportRules = { MainStore.exportRules(this@MainActivity) },
                     onImportRules = {

@@ -18,14 +18,18 @@ import java.io.File
  * 界面状态。一个数据类容纳整屏需要的东西，改成单向数据流：
  * 界面只读 [state]，所有改动都通过 [MainStore] 的方法，改完 [refresh]。
  */
+/** 每个 App 的开关是三态的：没设过就跟着规则走，设过就是显式覆盖 */
+enum class AppSwitch { FOLLOW, FORCE_ON, FORCE_OFF }
+
 data class AppRow(
     val pkg: String,
     val label: String,
     val lastTitle: String,
     val lastTs: Long,
     val count: Int,
-    val enabled: Boolean,
-    val manual: Boolean
+    val switch: AppSwitch,
+    /** 最终会不会上岛（FOLLOW 时由规则决定，其余由开关决定） */
+    val allowed: Boolean
 )
 
 data class UiState(
@@ -73,16 +77,24 @@ object MainStore {
                 return@mapNotNull null
             }
             val manual = prefs.contains(BridgeListener.OVERRIDE_PREFIX + e.pkg)
-            val override = if (manual) prefs.getBoolean(BridgeListener.OVERRIDE_PREFIX + e.pkg, true) else null
-            val allowed = override ?: RuleEngine.isAllowedByRules(e.pkg, e.title, "")
+            val switch = when {
+                !manual -> AppSwitch.FOLLOW
+                prefs.getBoolean(BridgeListener.OVERRIDE_PREFIX + e.pkg, true) -> AppSwitch.FORCE_ON
+                else -> AppSwitch.FORCE_OFF
+            }
+            val allowed = when (switch) {
+                AppSwitch.FORCE_ON -> true
+                AppSwitch.FORCE_OFF -> false
+                AppSwitch.FOLLOW -> RuleEngine.isAllowedByRules(e.pkg, e.title, "")
+            }
             AppRow(
                 pkg = e.pkg,
                 label = labelOf(pm, e.pkg),
                 lastTitle = e.title,
                 lastTs = e.ts,
                 count = e.count,
-                enabled = allowed,
-                manual = manual
+                switch = switch,
+                allowed = allowed
             )
         }
 
@@ -114,9 +126,23 @@ object MainStore {
         refresh(ctx)
     }
 
-    /** 每 App 的手动开关：显式写 true/false，覆盖规则判定 */
-    fun setApp(ctx: Context, pkg: String, on: Boolean) {
-        prefs(ctx).edit().putBoolean(BridgeListener.OVERRIDE_PREFIX + pkg, on).apply()
+    /**
+     * 点击一次就在三态里走一格：跟随规则 → 强制不上岛 → 强制上岛 → 跟随规则。
+     * 第一次点就是「关掉它」，因为人点开关通常是想关，而不是想开。
+     */
+    fun cycleApp(ctx: Context, pkg: String) {
+        val key = BridgeListener.OVERRIDE_PREFIX + pkg
+        val p = prefs(ctx)
+        val next = when {
+            !p.contains(key) -> AppSwitch.FORCE_OFF
+            p.getBoolean(key, true) -> AppSwitch.FOLLOW
+            else -> AppSwitch.FORCE_ON
+        }
+        when (next) {
+            AppSwitch.FOLLOW -> p.edit().remove(key).apply()
+            AppSwitch.FORCE_ON -> p.edit().putBoolean(key, true).apply()
+            AppSwitch.FORCE_OFF -> p.edit().putBoolean(key, false).apply()
+        }
         refresh(ctx)
     }
 

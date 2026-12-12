@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,7 +42,7 @@ fun MainScreen(
     state: UiState,
     onForwardChanged: (Boolean) -> Unit,
     onRecordChanged: (Boolean) -> Unit,
-    onAppChanged: (String, Boolean) -> Unit,
+    onAppCycle: (String) -> Unit,
     onClearLog: () -> Unit,
     onExportRules: () -> Unit,
     onImportRules: () -> Unit,
@@ -125,7 +126,7 @@ fun MainScreen(
             } else {
                 LazyColumn(modifier = Modifier.weight(1f)) {
                     items(items = state.apps, key = { it.pkg }) { row ->
-                        AppRowItem(row = row, onChanged = { onAppChanged(row.pkg, it) })
+                        AppRowItem(row = row, onCycle = { onAppCycle(row.pkg) })
                         HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
                     }
                 }
@@ -203,28 +204,18 @@ private fun SwitchRow(
 }
 
 @Composable
-private fun AppRowItem(row: AppRow, onChanged: (Boolean) -> Unit) {
+private fun AppRowItem(row: AppRow, onCycle: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = row.label,
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (row.manual) {
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "手动",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
+            Text(
+                text = row.label,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
             Text(
                 text = row.lastTitle.ifBlank { row.pkg } + " · " + ago(row.lastTs) + " · " + row.count + " 条",
                 style = MaterialTheme.typography.bodySmall,
@@ -232,9 +223,38 @@ private fun AppRowItem(row: AppRow, onChanged: (Boolean) -> Unit) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            Text(
+                text = switchLabel(row),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (row.switch == AppSwitch.FOLLOW) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.primary
+                }
+            )
         }
-        Switch(checked = row.enabled, onCheckedChange = onChanged)
+        Switch(
+            checked = row.switch == AppSwitch.FORCE_ON,
+            onCheckedChange = { onCycle() },
+            // 「跟随规则」的开关做成灰的：一眼能看出这是规则在管，不是你自己关的
+            colors = if (row.switch == AppSwitch.FOLLOW) {
+                SwitchDefaults.colors(
+                    uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    uncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                )
+            } else {
+                SwitchDefaults.colors()
+            }
+        )
     }
+}
+
+/** 三态各说一句人话，省得再去猜开关代表什么 */
+private fun switchLabel(row: AppRow): String = when (row.switch) {
+    AppSwitch.FOLLOW -> if (row.allowed) "跟随规则 · 规则允许" else "跟随规则 · 规则会拦"
+    AppSwitch.FORCE_ON -> "手动 · 强制上岛"
+    AppSwitch.FORCE_OFF -> "手动 · 强制不上岛"
 }
 
 @Composable
