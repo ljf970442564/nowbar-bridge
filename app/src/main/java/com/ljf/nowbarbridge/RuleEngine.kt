@@ -135,4 +135,29 @@ object RuleEngine {
         val hay = "$title $text"
         return r.valuePatterns.any { it.containsMatchIn(hay) }
     }
+
+    /** 被规则显式排除的原因；null 表示没被排除 */
+    fun skipReason(pkg: String, title: CharSequence, text: CharSequence): String? {
+        val r = rules ?: return null
+        if (pkg in r.skipPackages) return "跳过包名"
+        val hay = "$title $text".lowercase()
+        r.skipKeywords.firstOrNull { hay.contains(it.lowercase()) }?.let { return "跳过关键词：$it" }
+        return null
+    }
+
+    /** 白名单里的包：即使不是「进行中」也强制放行 */
+    fun isForceForward(pkg: String): Boolean = rules?.forwardPackages?.contains(pkg) == true
+
+    /** 供界面显示：规则层面会不会拦这个 App */
+    fun isAllowedByRules(pkg: String, title: CharSequence, text: CharSequence): Boolean =
+        skipReason(pkg, title, text) == null
+
+    /** 规则文件被外部改写后强制重读（导入、或绑定文件内容变了） */
+    fun forceReload(ctx: Context) {
+        synchronized(this) {
+            rules = null
+            loadedMtime = -1L
+        }
+        ensureLoaded(ctx)
+    }
 }

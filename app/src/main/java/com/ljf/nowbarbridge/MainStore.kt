@@ -2,11 +2,14 @@ package com.ljf.nowbarbridge
 
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
+import org.json.JSONObject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
@@ -40,6 +43,8 @@ data class UiState(
 
 object MainStore {
 
+    private const val KEY_RULE_URI = "rule_uri"
+
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state
 
@@ -60,10 +65,16 @@ object MainStore {
         RuleEngine.ensureLoaded(app)
 
         val pm = app.packageManager
-        val rows = PackageIndex.entries(app).map { e ->
+        val rows = PackageIndex.entries(app).mapNotNull { e ->
+            // 包已经被卸载：查不到应用信息就跳过，并顺手从索引里删掉，
+            // 否则界面上会一直留着一个显示成包名的死条目
+            if (runCatching { pm.getApplicationInfo(e.pkg, 0) }.isFailure) {
+                PackageIndex.remove(app, e.pkg)
+                return@mapNotNull null
+            }
             val manual = prefs.contains(BridgeListener.OVERRIDE_PREFIX + e.pkg)
             val override = if (manual) prefs.getBoolean(BridgeListener.OVERRIDE_PREFIX + e.pkg, true) else null
-            val allowed = RuleEngine.decide(app, e.pkg, e.title, "", override).forward
+            val allowed = override ?: RuleEngine.isAllowedByRules(e.pkg, e.title, "")
             AppRow(
                 pkg = e.pkg,
                 label = labelOf(pm, e.pkg),
@@ -156,6 +167,49 @@ object MainStore {
 
     fun clearMessage(ctx: Context) {
         setMessage("")
+    }
+
+    /**
+     * 绑定一个外部规则文件（系统文件选择器选出来），之后每次打开界面都会重读一次：
+     * 用任何编辑器改完那个文件，切回 App 就生效，不需要重新安装。
+     */
+    fun importRules(ctx: Context, uri: Uri) {
+        val app = ctx.applicationContext
+        val text = runCatching {
+            ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+        }.getOrNull()
+        if (text.isNullOrBlank()) {
+            setMessage("读不到这个文件的内容")
+            return
+        }
+        if (runCatching { JSONObject(text) }.isFailure) {
+            setMessage("不是合法的 JSON，没有导入")
+            return
+        }
+        runCatching { RuleEngine.userFileOf(app).writeText(text) }
+        runCatching {
+            ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            prefs(app).edit().putString(KEY_RULE_URI, uri.toString()).apply()
+        }
+        RuleEngine.forceReload(app)
+        refresh(app)
+        setMessage("规则已导入，之后改这个文件切回来就生效")
+    }
+
+    /** 已绑定规则文件时，检查内容有没有被外部改过；改过就同步进来 */
+    fun refreshFromBoundUri(ctx: Context) {
+        val app = ctx.applicationContext
+        val saved = prefs(app).getString(KEY_RULE_URI, null) ?: return
+        val uri = runCatching { Uri.parse(saved) }.getOrNull() ?: return
+        val text = runCatching {
+            ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+        }.getOrNull()
+        if (text.isNullOrBlank()) return
+        val current = runCatching { RuleEngine.userFileOf(app).readText() }.getOrNull()
+        if (current == text) return
+        if (runCatching { JSONObject(text) }.isFailure) return
+        runCatching { RuleEngine.userFileOf(app).writeText(text) }
+        RuleEngine.forceReload(app)
     }
 
     private fun setMessage(msg: String) {

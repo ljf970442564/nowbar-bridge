@@ -63,19 +63,25 @@ class BridgeListener : NotificationListenerService() {
             null
         }
 
-        val decision = RuleEngine.decide(this, pkg, title, text, override)
-        if (!decision.forward) {
-            rememberDecision(prefs, pkg, title, decision)
-            return
-        }
-        // 规则允许还不够。规则是按「哪个 App」放行的，拦不住同一个 App 里的聊天消息；
-        // 实时窗只该显示「正在进行的活动」或「值得一眼看到的高价值信息」。
-        if (!isPromotable(n, title, text)) {
-            rememberDecision(prefs, pkg, title, RuleEngine.Decision(false, "不是进行中、也不是高价值信息"))
-            return
+        // 判定顺序：手动开关 → 规则排除 → 白名单强制 → 语义闸 → 放行。
+        // 「语义闸」是必要条件而不是补充条件：不在白名单的 App 只要正在下载/导航/通话，
+        // 也应该自动上岛。反过来，同一个 App 里的聊天消息进不来。
+        RuleEngine.ensureLoaded(this)
+        val decision = when {
+            override == false -> RuleEngine.Decision(false, "手动关闭")
+            override == true -> RuleEngine.Decision(true, "手动开启")
+            else -> {
+                val skip = RuleEngine.skipReason(pkg, title, text)
+                when {
+                    skip != null -> RuleEngine.Decision(false, skip)
+                    RuleEngine.isForceForward(pkg) -> RuleEngine.Decision(true, "白名单强制放行")
+                    isPromotable(n, title, text) -> RuleEngine.Decision(true, "自动：进行中或高价值信息")
+                    else -> RuleEngine.Decision(false, "不是进行中、也不是高价值信息")
+                }
+            }
         }
         rememberDecision(prefs, pkg, title, decision)
-        forward(sbnObj, pkg, title, text)
+        if (decision.forward) forward(sbnObj, pkg, title, text)
     }
 
     /**

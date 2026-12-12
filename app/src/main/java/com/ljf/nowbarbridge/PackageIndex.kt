@@ -63,6 +63,16 @@ object PackageIndex {
         flushLocked(ctx)
     }
 
+    /** 包被卸载了就把它从索引里删掉，否则界面会显示成包名 */
+    @Synchronized
+    fun remove(ctx: Context, pkg: String) {
+        load(ctx)
+        if (map.remove(pkg) != null) {
+            dirty++
+            if (dirty >= FLUSH_EVERY) flushLocked(ctx)
+        }
+    }
+
     private fun flushLocked(ctx: Context) {
         val arr = JSONArray()
         map.values.sortedByDescending { it.ts }.take(MAX_ENTRIES).forEach { e ->

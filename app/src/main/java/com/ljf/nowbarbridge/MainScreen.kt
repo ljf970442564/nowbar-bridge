@@ -44,6 +44,7 @@ fun MainScreen(
     onAppChanged: (String, Boolean) -> Unit,
     onClearLog: () -> Unit,
     onExportRules: () -> Unit,
+    onImportRules: () -> Unit,
     onNotificationAccess: () -> Unit
 ) {
     Surface(
@@ -155,11 +156,15 @@ fun MainScreen(
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onExportRules, modifier = Modifier.weight(1f)) {
-                    Text("导出规则到下载", style = MaterialTheme.typography.labelLarge)
+                    Text("导出规则", style = MaterialTheme.typography.labelLarge)
                 }
-                OutlinedButton(onClick = onClearLog, modifier = Modifier.weight(1f)) {
-                    Text("清空记录", style = MaterialTheme.typography.labelLarge)
+                OutlinedButton(onClick = onImportRules, modifier = Modifier.weight(1f)) {
+                    Text("导入/绑定规则", style = MaterialTheme.typography.labelLarge)
                 }
+            }
+            Spacer(Modifier.height(6.dp))
+            OutlinedButton(onClick = onClearLog, modifier = Modifier.fillMaxWidth()) {
+                Text("清空记录", style = MaterialTheme.typography.labelLarge)
             }
         }
     }

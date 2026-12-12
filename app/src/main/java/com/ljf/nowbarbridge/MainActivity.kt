@@ -7,7 +7,9 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -46,6 +48,13 @@ class MainActivity : ComponentActivity() {
                     MainStore.refresh(this@MainActivity)
                 }
 
+                // 选一个外部规则文件绑定下来，之后改那个文件切回来就生效
+                val importLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.OpenDocument()
+                ) { uri ->
+                    if (uri != null) MainStore.importRules(this@MainActivity, uri)
+                }
+
                 MainScreen(
                     state = state,
                     onForwardChanged = { MainStore.setForward(this@MainActivity, it) },
@@ -53,6 +62,9 @@ class MainActivity : ComponentActivity() {
                     onAppChanged = { pkg, on -> MainStore.setApp(this@MainActivity, pkg, on) },
                     onClearLog = { MainStore.clearLog(this@MainActivity) },
                     onExportRules = { MainStore.exportRules(this@MainActivity) },
+                    onImportRules = {
+                        importLauncher.launch(arrayOf("application/json", "application/octet-stream", "*/*"))
+                    },
                     onNotificationAccess = {
                         startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                     }
@@ -63,6 +75,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // 绑过规则文件的话，先把外部改动同步进来，再刷新界面
+        MainStore.refreshFromBoundUri(this)
         MainStore.refresh(this)
     }
 }
